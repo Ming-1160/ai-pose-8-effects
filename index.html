@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 姿勢追蹤 · 八個效果</title>
+<meta name="description" content="AI 姿勢追蹤課程：逐個效果試玩，並參考對應的 Python 程式碼。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <h1>AI 姿勢追蹤 <span>八個效果</span></h1>
+      <p class="sub">三堂課完成的八個效果，逐一按下試玩。鏡頭畫面只在你的電腦處理，不會上載。</p>
+    </div>
+    <div class="timer" id="timerBox">
+      <button id="timerBtn" class="btn ghost-light" type="button">⏱ 試玩 5 分鐘</button>
+      <span id="timerText" class="timer-text" hidden>5:00</span>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="選擇效果"></nav>
+</header>
+
+<main class="layout">
+  <section class="stage-col">
+    <div class="stage" id="stage">
+      <canvas id="view" width="1280" height="720" aria-label="鏡頭畫面及火柴人"></canvas>
+      <div class="stage-msg" id="stageMsg">
+        <p class="big">載入中…</p>
+        <p>沒有鏡頭或不想開鏡頭？按「示範模式」觀看動畫骨架。</p>
+      </div>
+      <div class="rec-dot" id="recDot" hidden>● REC</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="camBtn" type="button">📷 開鏡頭</button>
+      <button class="btn" id="demoBtn" type="button">🧍 示範模式</button>
+      <button class="btn orange" id="startBtn" type="button" hidden>▶ 開始計數 <kbd>C</kbd></button>
+      <button class="btn" id="soundBtn" type="button" hidden>🔊 聲音：開 <kbd>S</kbd></button>
+      <button class="btn" id="recBtn" type="button" hidden>⏺ 錄影 <kbd>R</kbd></button>
+      <button class="btn" id="cardBtn" type="button" hidden>🖼 結果卡 <kbd>P</kbd></button>
+      <label class="check" id="mirrorWrap" hidden><input type="checkbox" id="mirrorChk" checked> 鏡像（cv2.flip）</label>
+      <label class="check" id="numbersWrap" hidden><input type="checkbox" id="numbersChk"> 顯示 33 個點的編號</label>
+      <label class="check" id="nameWrap" hidden>教練名稱 <input type="text" id="coachName" value="My Squat Coach" maxlength="14" spellcheck="false"></label>
+      <span class="loading" id="loading" hidden>載入 AI 模型中…</span>
+    </div>
+
+    <div class="readout" id="readout"></div>
+  </section>
+
+  <section class="info-col">
+    <article class="card" id="info"></article>
+    <article class="card code-card">
+      <div class="code-head">
+        <h3>程式碼 <small>（與 Notebook 答案版一樣，請自己在 VS Code 打一次）</small></h3>
+      </div>
+      <div class="params" id="params"></div>
+      <div id="code"></div>
+    </article>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>AI 姿勢追蹤課程 · 網站用瀏覽器版 MediaPipe（Pose Landmarker）示範效果；課堂上用 Python + OpenCV + MediaPipe 寫出同樣效果。</p>
+  <p>快捷鍵：<kbd>C</kbd> 開始／暫停　<kbd>S</kbd> 聲音　<kbd>R</kbd> 錄影（效果 8）　<kbd>P</kbd> 結果卡（效果 8）　<kbd>1</kbd>–<kbd>8</kbd> 轉效果</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
