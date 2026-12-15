@@ -3,6 +3,7 @@
 // mirrored first (cv2.flip) and then sent to MediaPipe, same as the Python code.
 // Nothing leaves the browser.
 import { EFFECTS } from "./effects.js";
+import { labs, grade, starterCode } from "./exercises.js";
 
 const W = 1280, H = 720;
 const $ = (id) => document.getElementById(id);
@@ -27,14 +28,18 @@ const state = {
   source: null,           // "camera" | "demo" | null
   params: {},             // effectId -> {KEY: value}
   mirror: true, numbers: false,
-  sound: true,
+  sound: false,
 };
-for (const e of EFFECTS) state.params[e.id] = Object.fromEntries(e.params.map((p) => [p.key, p.value]));
+const drafts = {};
+for (const e of EFFECTS) {
+  state.params[e.id] = { ...Object.fromEntries(e.params.map((p) => [p.key, p.value])), ...labs[e.id].starter };
+  drafts[e.id] = starterCode(e.id);
+}
 const P = () => state.params[state.effect.id];
 
 let session = newSession();
 function newSession() {
-  return { start: false, stage: null, count: 0, good: 0, minimum: null, cycleClear: true,
+  return { start: false, stage: null, count: 0, good: 0, minimum: null, cycleClear: true, results: [],
     lastDepthOk: null, side: null, cue: null, lastWarn: 0, angle: null };
 }
 
@@ -56,7 +61,7 @@ function selectEffect(id) {
   const e = EFFECTS.find((x) => x.id === id);
   if (!e) return;
   state.effect = e;
-  session = newSession();
+  newSet(false);
   stopRecording();
   for (const b of document.querySelectorAll(".tab")) b.setAttribute("aria-selected", String(+b.dataset.id === id));
   const info = $("info");
@@ -66,30 +71,89 @@ function selectEffect(id) {
     <h3>這個效果學甚麼</h3>
     <ul>${e.learn.map((x) => `<li>${x}</li>`).join("")}</ul>
     <div class="try"><h3>你試下</h3><ol>${e.tryit.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
-  renderParams();
+  showExercise();
   renderCode();
   updateControls();
   try { history.replaceState(null, "", `#${id}`); } catch (_) {}
 }
 
-function renderParams() {
-  const e = state.effect, box = $("params");
-  box.innerHTML = "";
-  if (!e.params.length) return;
-  for (const p of e.params) {
-    const lab = document.createElement("label");
-    lab.className = "param";
-    lab.innerHTML = `${p.key} = <input type="number" min="${p.min}" max="${p.max}" step="${p.step || 1}" value="${P()[p.key]}">`;
-    lab.querySelector("input").addEventListener("input", (ev) => {
-      const v = parseFloat(ev.target.value);
-      if (Number.isFinite(v)) { P()[p.key] = v; renderCode(); }
-    });
-    box.appendChild(lab);
+function newSet(start) {
+  session = newSession();
+  session.start = start && state.effect.id >= 5;
+  demoStart = performance.now();
+  $("resultNote").hidden = true;
+  $("repLog").hidden = true;
+  $("repLog").replaceChildren();
+}
+
+function showExercise() {
+  const { id, lesson } = state.effect, task = labs[id];
+  $("step").textContent = lesson + "   /   效果 " + id;
+  $("nextBtn").hidden = id === 8;
+  $("labTitle").textContent = task.title;
+  $("task").textContent = task.prompt;
+  $("explanation").textContent = task.why;
+  for (const box of ["why", "more", "reference"]) $(box).open = false;
+  $("editor").value = drafts[id];
+  $("editor").rows = Object.keys(task.starter).length;
+  preview();
+}
+
+function preview(ran = false) {
+  const { id } = state.effect;
+  const src = $("editor").value;
+  drafts[id] = src;
+  const result = grade(state.effect, src);
+  const out = $("feedback");
+  $("editor").setAttribute("aria-invalid", String(!!result.error));
+  if (result.error) {
+    out.dataset.kind = "error";
+    out.textContent = result.error + " 畫面沿用上次設定。";
+  } else if (!ran && src === starterCode(id)) {
+    out.dataset.kind = "";
+    out.textContent = "可以先執行原本的設定，再改數字或文字作比較。";
+  } else {
+    out.dataset.kind = result.pass ? "pass" : "retry";
+    if (result.pass && (!ran || id === 8)) {
+      out.textContent = ran ? "✓ 設定正確。每次站直後，看看哪一下有計入 Good。" : "✓ 寫法和設定正確。先估結果，再按「執行及檢查」。";
+    } else {
+      out.textContent = (result.pass ? "✓ 設定正確。" : "寫法正確，試調整規則。") + result.message
+        + (ran ? "" : " 按執行套用。");
+    }
   }
-  const note = document.createElement("p");
-  note.className = "param-note";
-  note.textContent = "改這些數字，上面的示範和下面的程式碼會即時跟著改。" + (e.paramNote ? " " + e.paramNote : "");
-  box.appendChild(note);
+  return result;
+}
+
+function applySettings(values) {
+  Object.assign(P(), values);
+  state.mirror = state.params[1].MIRROR;
+  state.numbers = state.params[2].SHOW_IDS;
+  renderCode();
+  updateControls();
+}
+function runLab() {
+  const result = preview(true);
+  if (result.error) { $("editor").focus(); return; }
+  newSet(true);
+  applySettings(result.values);
+}
+function resetLab() {
+  const { id } = state.effect;
+  $("editor").value = starterCode(id);
+  newSet(false);
+  applySettings(labs[id].starter);
+  preview();
+}
+function activeRule() {
+  const p = P();
+  switch (state.effect.id) {
+    case 1: return state.mirror ? "鏡像開啟" : "鏡像關閉";
+    case 2: return state.numbers ? "顯示點號" : "隱藏點號";
+    case 3: return "手肘 " + p.ELBOW;
+    case 7: return "肩膊 ≤ " + p.SHOULDER_GAP + "　前臂 ≤ " + p.FOREARM_GAP;
+    case 8: return "深度 ≤ " + p.DEPTH + "°　目標 " + p.TARGET_REPS + " 次";
+    default: return "屈手 ≤ " + p.BENT + "°　伸直 ≥ " + p.STRAIGHT + "°";
+  }
 }
 
 function fill(code) {
@@ -134,9 +198,9 @@ function updateControls() {
   $("recBtn").hidden = m !== "squat" || !state.source;
   $("cardBtn").hidden = m !== "squat" || !state.source;
   $("nameWrap").hidden = m !== "squat";
-  $("mirrorWrap").hidden = m !== "camera";
-  $("numbersWrap").hidden = m !== "skeleton";
-  $("startBtn").innerHTML = session.start ? "⏸ 暫停 <kbd>C</kbd>" : "▶ 開始計數 <kbd>C</kbd>";
+  $("liveRule").textContent = activeRule();
+  $("sourceLabel").textContent = state.source === "camera" ? "鏡頭模式 · 即時辨認" : "示範模式 · 模擬動作";
+  $("startBtn").textContent = session.start ? "暫停計數" : session.done ? "再試一組" : session.paused ? "繼續計數" : "開始計數";
   $("startBtn").className = "btn " + (session.start ? "green" : "orange");
   $("soundBtn").innerHTML = `${state.sound ? "🔊" : "🔈"} 聲音：${state.sound ? "開" : "關"} <kbd>S</kbd>`;
   $("camBtn").classList.toggle("on", state.source === "camera");
@@ -161,8 +225,9 @@ function pointsClear(lm, ids) {
 function px(p) { return [Math.trunc(p.x * W), Math.trunc(p.y * H)]; }
 function getArmPoints(lm) {
   if (!lm || lm.length < 16) return null;
-  if (!pointsClear(lm, [11, 13, 15])) return null;
-  return [11, 13, 15].map((i) => px(lm[i]));
+  const ids = P().ELBOW === 14 ? [12, 14, 16] : [11, 13, 15];
+  if (!pointsClear(lm, ids)) return null;
+  return ids.map((i) => px(lm[i]));
 }
 function armFeedback(angle) {
   const { BENT, STRAIGHT } = P();
@@ -330,7 +395,7 @@ function runEffect(lm, now) {
   if (m === "posture") {
     putText(`Reps: ${session.count} | Good: ${session.good}`, 40, 280, 1.0, C.white);
     putText(`${mode} | Sound: ${state.sound ? "ON" : "OFF"}`, 40, 340, 0.75, C.white);
-    putText("C: start new set / pause | S: sound", 40, 380, 0.7, C.white);
+    putText("C: count / pause | S: sound", 40, 380, 0.7, C.white);
     if (session.cue && now < session.cue.until) {
       ctx.font = "bold 64px Arial"; const w = ctx.measureText(session.cue.text).width;
       putText(session.cue.text, (W - w) / 2, H / 2 + 20, 2.1, session.cue.color, { box: true });
@@ -341,7 +406,7 @@ function runEffect(lm, now) {
   } else {
     putText(`Reps: ${session.count}`, 40, 280, 1.4, C.white);
     putText(mode, 40, 350, 1.0, C.white);
-    putText("C: start new set / pause", 40, 410, 0.8, C.white);
+    putText("C: count / pause", 40, 410, 0.8, C.white);
     stats.push(["Reps", session.count, "orange"], ["模式", session.start ? "計數中" : "暫停", session.start ? "green" : ""]);
   }
   stats.push(["stage", session.stage ?? "None", ""]);
@@ -386,14 +451,15 @@ function runSquat(lm, now) {
       line(p[0], p[1], col, 7); line(p[1], p[2], col, 7);
     }
     if (session.side) {
-      const p = LEGS[session.side].map((i) => px(lm[i]));
+      const p = LEGS[session.side].map((i) => [lm[i].x * W, lm[i].y * H]);
       angle = calculateAngle(...p);
+      if (angle != null) angle = Math.round(angle * 1000000) / 1000000;
     }
   } else session.side = null;
   session.angle = angle;
   const [st, msg, msgColor] = squatFeedback(angle);
   // advance_session (Squat_Support.py)
-  if (session.start) {
+  if (session.start && !session.done) {
     const active = session.stage === "DOWN" || st === "BENT";
     if (st === "BENT" && session.stage !== "DOWN") session.lastDepthOk = null;
     if (active) {
@@ -403,8 +469,25 @@ function runSquat(lm, now) {
     const prev = session.count;
     [session.stage, session.count] = squatCount(st, session.stage, session.count);
     if (session.count > prev) {
-      if (session.cycleClear && checkDepth(session.minimum) === true) session.good += 1;
-      session.lastDepthOk = checkDepth(session.minimum);
+      session.lastDepthOk = session.cycleClear ? checkDepth(session.minimum) : null;
+      if (session.lastDepthOk) session.good += 1;
+      const why = !session.cycleClear ? "曾經看不清，不加 Good" :
+        session.lastDepthOk ? "達到深度，Good +1" : "未達設定深度，Good +0";
+      const detail = "第 " + session.count + " 次 · 最低 " + session.minimum.toFixed(1) + "° · " + why;
+      session.results.push({ angle: session.minimum, good: session.lastDepthOk });
+      const chip = document.createElement("li");
+      chip.textContent = session.count + " · " + (session.lastDepthOk === null ? "不清晰" : session.minimum.toFixed(1) + "°") +
+        (session.lastDepthOk ? " ✓ Good" : " / +0");
+      chip.classList.toggle("good", !!session.lastDepthOk);
+      $("repLog").hidden = false;
+      $("repLog").append(chip);
+      if (session.count >= P().TARGET_REPS) {
+        session.done = true;
+        session.start = false;
+        updateControls();
+      }
+      $("resultNote").hidden = false;
+      $("resultNote").textContent = detail + (session.done ? "。完成！按「結果卡」儲存。" : "。");
       session.minimum = null; session.cycleClear = true;
       beep(session.lastDepthOk ? "good" : "rep");
     }
@@ -417,10 +500,8 @@ function runSquat(lm, now) {
   else if (needsDepth) { prompt = "Go lower (class rule)"; color = C.red; }
   else { prompt = msg; color = msgColor; }
   const target = P().TARGET_REPS;
-  if (!session.start) { prompt = "PAUSED - C to start"; color = C.white; }
-  else if (session.count >= target) {
-    prompt = "Done!"; if (angle == null) prompt += " | Not clear"; else if (needsDepth) prompt += " | Go lower next rep";
-  }
+  if (session.done) { prompt = "Done!"; color = C.green; }
+  else if (!session.start) { prompt = "PAUSED - C to start"; color = C.white; }
   const name = coachName();
   const rec = recorder ? " | REC" : "";
   putText(name + rec, 30, H * 0.07, 1.1, recorder ? C.red : C.white, { box: true });
@@ -437,8 +518,7 @@ function runSquat(lm, now) {
 }
 
 function coachName() {
-  const v = ($("coachName").value || "").trim();
-  return /^[A-Za-z0-9 ]{1,14}$/.test(v) ? v : "My Squat Coach";
+  return $("coachName").value.trim() || "My Squat Coach";
 }
 
 // ---------- sound ----------
@@ -460,17 +540,18 @@ function beep(kind) {
 }
 
 // ---------- recording + result card (effect 8) ----------
-let recorder = null, chunks = [];
+let recorder = null;
 function toggleRecording() {
   if (recorder) { stopRecording(); return; }
-  if (!view.captureStream || !window.MediaRecorder) { alertStage("這個瀏覽器不支援錄影，請用 Chrome 或 Edge。"); return; }
+  if (!view.captureStream || !window.MediaRecorder) { notifyUser("這個瀏覽器不支援錄影，可改用結果卡。"); return; }
   const stream = view.captureStream(30);
   const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
   recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-  chunks = [];
+  const chunks = [], current = recorder;
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   recorder.onstop = () => {
-    const blob = new Blob(chunks, { type: recorder?.mimeType || type || "video/webm" });
+    const blob = new Blob(chunks, { type: current.mimeType || type || "video/webm" });
+    stream.getTracks().forEach(t => t.stop());
     download(blob, `${coachName().replace(/ /g, "_")}_${stamp()}.${(type || "").includes("mp4") ? "mp4" : "webm"}`);
   };
   recorder.start();
@@ -480,7 +561,6 @@ function toggleRecording() {
 function stopRecording() {
   if (!recorder) return;
   const r = recorder;
-  r.onstop = ((orig) => () => { orig && orig(); })(r.onstop);
   r.stop(); recorder = null;
   $("recDot").hidden = true;
   $("recBtn").innerHTML = "⏺ 錄影 <kbd>R</kbd>";
@@ -490,8 +570,12 @@ function saveCard() {
   const g = c.getContext("2d");
   g.fillStyle = "rgb(33,38,42)"; g.fillRect(0, 0, 800, 480);
   g.fillStyle = "#F97316"; g.fillRect(0, 0, 800, 10);
-  const lines = [["AI POSE RESULT", 0.85], [coachName(), 1.2], [`Reps: ${session.count}`, 1.3], [`Good: ${session.good}`, 1.3], [new Date().toLocaleString("sv-SE"), 0.75]];
-  lines.forEach(([t, s], i) => { g.font = `bold ${Math.round(s * 34)}px Arial`; g.fillStyle = "#fff"; g.fillText(t, 40, 65 + i * 83); });
+  const trail = session.results.slice(-3).map(({angle, good}, i) =>
+    "#" + (Math.max(0, session.count - 3) + i + 1) + "  " + (good === null ? "?" : angle.toFixed(1) + "°") + (good ? "  Good" : "  +0"));
+  const lines = [["AI POSE   /   " + (state.source === "demo" ? "示範模式 DEMO" : "鏡頭模式 LIVE"), 0.85],
+    [coachName(), 1.2], [`Reps: ${session.count}     Good: ${session.good}`, 1.3],
+    [`DEPTH = ${P().DEPTH}     TARGET_REPS = ${P().TARGET_REPS}`, 0.92], [trail.join("     "), 0.77]];
+  lines.forEach(([t, s], i) => { g.font = `bold ${Math.round(s * 34)}px Arial`; g.fillStyle = "#fff"; g.fillText(t, 40, 65 + i * 83, 720); });
   c.toBlob((b) => download(b, `result_${stamp()}.png`), "image/png");
 }
 function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
@@ -526,16 +610,18 @@ function demoLandmarks(t) {
     let elbow, wrist;
     if (m === "curl") {
       // upper arm hangs down; forearm swings up (angle 175 → 35)
-      const ang = 175 - 140 * u;
+      const ang = 175 - (rep % 2 === 0 ? 140 : 110) * u;
       elbow = [S[0] + sgn * 12, S[1] + upper];
-      const a = (180 - ang) * Math.PI / 180;                 // 0 when straight
-      wrist = [elbow[0] + sgn * Math.sin(a) * fore * 0.35, elbow[1] + Math.cos(a) * fore];
+      const a = (180 - ang) * Math.PI / 180 + Math.atan2(12, upper);                 // 0 when straight
+      wrist = [elbow[0] + sgn * Math.sin(a) * fore, elbow[1] + Math.cos(a) * fore];
     } else {
       // shoulder press: bottom = upper arm out, forearm up (elbow ~68°); top = arm straight up (~178°)
       const a1 = (0 + 72 * u) * Math.PI / 180;               // upper arm angle above horizontal
       elbow = [S[0] + sgn * Math.cos(a1) * upper, S[1] - Math.sin(a1) * upper];
       const a2 = (112 - 38 * u) * Math.PI / 180;             // forearm direction
-      const bad = m === "posture" && rep % 3 === 1 ? 0.5 : 0; // every 3rd rep: forearms tilt
+      // On rep 2, shift the other wrist only: keep the measured elbow
+      // moving normally so the rep still completes with a failed posture rule.
+      const bad = m === "posture" && rep % 3 === 1 && sgn === -1 ? -1.26 : 0;
       wrist = [elbow[0] + sgn * Math.cos(a2 - bad) * fore, elbow[1] - Math.sin(a2 - bad) * fore];
     }
     set(E, ...elbow); set(Wr, ...wrist);
@@ -548,8 +634,8 @@ function demoSquat(t) {
   const set = (i, x, y, v = 0.99) => { pts[i] = { x: x / W, y: y / H, z: 0, visibility: v }; };
   const period = 3.4, ph = (t / period) % 1, rep = Math.floor(t / period);
   const u = 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
-  const deepest = rep % 3 === 1 ? 88 : 60;                   // every 3rd rep is too shallow
-  const k = 176 - (176 - deepest) * u;                       // knee angle
+  const deepest = [65, 75, 85][rep % 3]; // same inputs when comparing two rules
+  const k = 176 - (176 - deepest) * Math.min(1, u * 1.04);                       // knee angle
   const half = ((180 - k) / 2) * Math.PI / 180;
   const ankle = [600, 660], shank = 170, thigh = 170, torso = 200;
   const knee = [ankle[0] + Math.sin(half) * shank, ankle[1] - Math.cos(half) * shank];
@@ -593,75 +679,95 @@ function drawDemoPerson(t) {
 
 // ---------- camera + MediaPipe ----------
 let landmarker = null, video = null, stream = null, lastTs = -1, demoStart = 0;
-// The .task file is used on GitHub Pages; a base64 copy is the fallback for hosts that don't serve .task files.
 async function loadModelBytes() {
-  try {
-    const r = await fetch(new URL("./models/pose_landmarker_lite.task", location.href));
-    if (r.ok) return new Uint8Array(await r.arrayBuffer());
-  } catch (_) {}
-  const r = await fetch(new URL("./models/pose_landmarker_lite.b64.txt", location.href));
+  const r = await fetch(new URL("./models/pose_landmarker_lite.task", location.href));
   if (!r.ok) throw new Error("找不到 AI 模型檔");
-  const bin = atob((await r.text()).trim());
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+  return new Uint8Array(await r.arrayBuffer());
 }
 async function loadModel() {
   if (landmarker) return landmarker;
-  $("loading").hidden = false;
-  try {
-    const { FilesetResolver, PoseLandmarker } = await import("./vendor/vision_bundle.mjs");
-    const files = await FilesetResolver.forVisionTasks(new URL("./vendor/wasm", location.href).href);
-    const model = await loadModelBytes();
-    const opts = (delegate) => ({
-      baseOptions: { modelAssetBuffer: model, delegate },
-      runningMode: "VIDEO", numPoses: 1,
-      minPoseDetectionConfidence: 0.7, minPosePresenceConfidence: 0.7, minTrackingConfidence: 0.7,
-    });
-    try { landmarker = await PoseLandmarker.createFromOptions(files, opts("GPU")); }
-    catch (_) { landmarker = await PoseLandmarker.createFromOptions(files, opts("CPU")); }
-    return landmarker;
-  } finally { $("loading").hidden = true; }
+  const { FilesetResolver, PoseLandmarker } = await import("./vendor/vision_bundle.mjs");
+  const files = await FilesetResolver.forVisionTasks(new URL("./vendor/wasm", location.href).href);
+  const model = await loadModelBytes();
+  const opts = (delegate) => ({
+    baseOptions: { modelAssetBuffer: model, delegate },
+    runningMode: "VIDEO", numPoses: 1,
+    minPoseDetectionConfidence: 0.7, minPosePresenceConfidence: 0.7, minTrackingConfidence: 0.7,
+  });
+  try { landmarker = await PoseLandmarker.createFromOptions(files, opts("GPU")); }
+  catch (_) { landmarker = await PoseLandmarker.createFromOptions(files, opts("CPU")); }
+  return landmarker;
 }
 
+let cameraRequest = 0, modelPromise;
+function notifyUser(message = "") {
+  $("notice").textContent = message;
+  $("notice").hidden = !message;
+}
+function fallback(message) {
+  setSource("demo");
+  notifyUser(message + " 現用示範模式，按「執行及檢查」繼續。");
+}
 async function startCamera() {
-  if (state.source === "camera") { stopCamera(); setSource("demo"); return; }
+  if (state.source === "camera") { setSource("demo"); return; }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    fallback("此頁無法要求鏡頭權限。可在 Chrome 或 Edge 用獨立視窗開啟課堂 HTTPS 網頁。"); return;
+  }
+  const request = ++cameraRequest;
+  notifyUser();
+  $("loading").hidden = false;
+  $("loading").textContent = "等候鏡頭權限，可按「示範模式」繼續。";
+  $("camBtn").disabled = true;
+  let phase = "camera";
   try {
-    hideStage();
-    $("loading").hidden = false; $("loading").textContent = "開啟鏡頭中…";
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const next = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    if (request !== cameraRequest) { next.getTracks().forEach(t => t.stop()); return; }
+    stream = next;
+    for (const track of next.getVideoTracks()) track.addEventListener("ended", () => {
+      if (request === cameraRequest) fallback("鏡頭已中斷。");
+    });
     video = document.createElement("video");
-    video.muted = true; video.playsInline = true; video.srcObject = stream;
+    video.muted = true; video.playsInline = true; video.srcObject = next;
     await video.play();
-    $("loading").textContent = "載入 AI 模型中…";
-    await loadModel();
-    setSource("camera");
+    if (request !== cameraRequest) return;
+    phase = "model";
+    $("loading").textContent = "載入姿勢模型中…";
+    if (!modelPromise) modelPromise = loadModel().catch(err => { modelPromise = null; throw err; });
+    await modelPromise;
+    if (request === cameraRequest) setSource("camera");
   } catch (err) {
-    stopCamera();
-    $("loading").hidden = true;
-    const msg = err && err.name === "NotAllowedError" ? "瀏覽器未允許使用鏡頭。請按網址列的鏡頭圖示，選「允許」，再按「開鏡頭」。"
-      : err && err.name === "NotFoundError" ? "找不到鏡頭。可以先用「示範模式」。"
-      : "開啟失敗：" + (err && (err.message || err.name) || err) + "。可以先用「示範模式」。";
-    alertStage(msg);
+    if (request !== cameraRequest) return;
+    const tips = {
+      NotAllowedError: "未獲相機權限。檢查網站與系統的相機設定；如由學校管理，請找老師。",
+      SecurityError: "裝置限制使用鏡頭，請找老師。",
+      NotFoundError: "找不到鏡頭，請檢查裝置是否已連接。",
+      NotReadableError: "鏡頭可能正被使用。關閉視像會議或相機程式後再試。",
+      OverconstrainedError: "鏡頭不支援這項設定，請換一部裝置再試。",
+    };
+    fallback(phase === "model" ? "姿勢模型載入失敗。可改用完整離線版。" :
+      tips[err.name] || "無法開啟鏡頭，請檢查系統設定。");
   }
 }
 function stopCamera() {
-  if (stream) stream.getTracks().forEach((t) => t.stop());
+  ++cameraRequest;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (video) video.srcObject = null;
   stream = null; video = null;
 }
 function setSource(src) {
+  notifyUser();
+  stopRecording();
+  const changed = state.source !== src;
   state.source = src;
   if (src !== "camera") stopCamera();
-  if (src === "demo") demoStart = performance.now();
-  session = newSession();
-  if (!src) showStage();
-  else hideStage();
-  $("camBtn").innerHTML = src === "camera" ? "⏹ 關鏡頭" : "📷 開鏡頭";
+  if (changed) newSet(false);
+  $("loading").hidden = true;
+  $("camBtn").disabled = false;
+  $("stageMsg").hidden = true;
+  $("camBtn").textContent = src === "camera" ? "關鏡頭" : "開鏡頭";
   updateControls();
 }
-function hideStage() { $("stageMsg").hidden = true; }
-function showStage() { const s = $("stageMsg"); s.hidden = false; s.classList.remove("error"); s.innerHTML = `<p class="big">按「開鏡頭」開始</p><p>沒有鏡頭或不想開鏡頭？按「示範模式」觀看動畫骨架。</p>`; }
-function alertStage(msg) { const s = $("stageMsg"); s.hidden = false; s.classList.add("error"); s.innerHTML = `<p class="big">未能開始</p><p>${msg}</p>`; }
+window.addEventListener("pagehide", () => setSource("demo"));
 
 function drawCover(src, sw, sh, mirror, target, tw, th) {
   const r = Math.max(tw / sw, th / sh), dw = sw * r, dh = sh * r;
@@ -683,7 +789,7 @@ function frame() {
       try {
         const res = landmarker.detectForVideo(work, ts);
         lm = res && res.landmarks && res.landmarks[0] ? res.landmarks[0] : null;
-      } catch (_) { lm = null; }
+      } catch (_) { fallback("無法繼續辨認姿勢。"); }
     }
   } else if (state.source === "demo") {
     const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -723,24 +829,33 @@ function toggleTimer() {
 // ---------- wiring ----------
 function toggleStart() {
   if (!["press", "curl", "posture", "squat"].includes(state.effect.mode) || !state.source) return;
-  const was = session.start;
-  session = newSession();
-  session.start = !was;
+  if (session.done || (!session.start && !session.paused)) newSet(true);
+  else {
+    session.start = !session.start;
+    session.paused = !session.start;
+    // A partial motion must not become a counted rep across a pause.
+    session.stage = null;
+    session.minimum = null;
+    session.cycleClear = true;
+  }
   updateControls();
 }
 function toggleSound() { state.sound = !state.sound; updateControls(); }
 
-// Students should type the code themselves, so the code panel can't be selected or copied.
-for (const ev of ["copy", "cut", "contextmenu", "dragstart", "selectstart"]) $("code").addEventListener(ev, (e) => e.preventDefault());
+$("editor").addEventListener("input", () => preview());
+$("editor").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runLab(); }
+});
+$("runBtn").addEventListener("click", runLab);
+$("resetBtn").addEventListener("click", resetLab);
+$("nextBtn").addEventListener("click", () => selectEffect(state.effect.id + 1));
 $("camBtn").addEventListener("click", startCamera);
-$("demoBtn").addEventListener("click", () => setSource(state.source === "demo" ? null : "demo"));
+$("demoBtn").addEventListener("click", () => setSource("demo"));
 $("startBtn").addEventListener("click", toggleStart);
 $("soundBtn").addEventListener("click", toggleSound);
 $("recBtn").addEventListener("click", toggleRecording);
 $("cardBtn").addEventListener("click", saveCard);
 $("timerBtn").addEventListener("click", toggleTimer);
-$("mirrorChk").addEventListener("change", (e) => { state.mirror = e.target.checked; });
-$("numbersChk").addEventListener("change", (e) => { state.numbers = e.target.checked; });
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input[type=text], input[type=number], textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -753,7 +868,7 @@ document.addEventListener("keydown", (e) => {
 
 buildTabs();
 const initial = parseInt((location.hash || "").slice(1), 10);
-selectEffect(EFFECTS.some((e) => e.id === initial) ? initial : 1);
+selectEffect(EFFECTS.some((e) => e.id === initial) ? initial : 6);
 setSource("demo"); // stick figure moves as soon as the page opens
 requestAnimationFrame(frame);
 window.__aiPose = { state, get session() { return session; }, selectEffect, setSource };

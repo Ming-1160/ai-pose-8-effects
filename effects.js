@@ -153,8 +153,8 @@ export const EFFECTS = [
       "按 <kbd>Q</kbd> 離開迴圈，<code>cap.release()</code> 關閉鏡頭。"
     ],
     tryit: [
-      "取消下面的「鏡像」，舉起右手，看看畫面有甚麼分別。",
-      "在 VS Code 把 <code>CAMERA_INDEX</code> 改成 1，試試會否轉到另一個鏡頭。"
+      "先觀察橙色手套的位置，再關閉鏡像，看看畫面有甚麼分別。",
+      "設為 True 再執行，手套是否回到原位？"
     ],
     params: [],
     snippets: [
@@ -186,7 +186,7 @@ cv2.waitKey(1)` },
       "沒有人在鏡頭內時，畫面顯示 <code>Move into view</code>。"
     ],
     tryit: [
-      "剔選「顯示 33 個點的編號」，找出 11、13、15 在哪裏。",
+      "把 SHOW_IDS 設為 True，找出 11、13、15 在哪裏。",
       "走出鏡頭範圍，看看會否出現 Move into view。"
     ],
     params: [],
@@ -254,7 +254,7 @@ mp_drawing = mp.solutions.drawing_utils` },
     learn: [
       "<code>stage</code> 記住上一刻是 UP 還是 DOWN，避免同一下計算多次。",
       "推舉門檻：<code>BENT = 75</code>、<code>STRAIGHT = 160</code>。",
-      "按 <kbd>C</kbd> 開始新一組／暫停，開始時次數歸零。"
+      "按 <kbd>C</kbd> 暫停或繼續計數。按「執行及檢查」開始新一組。"
     ],
     tryit: [
       "按「開始計數」，做 5 下推舉，數字正確嗎？",
@@ -309,7 +309,7 @@ count = 0` },
       "姿勢不正確會響起警示聲（按 <kbd>S</kbd> 開／關聲音）。"
     ],
     tryit: [
-      "故意歪肩做推舉，看看 Shoulders 會否變成 Adjust。",
+      "留意示範的第三次推舉，看看 Shoulders 會否變成 Adjust。",
       "做 5 下：Reps 和 Good 是否一樣？"
     ],
     params: [{ key: "BENT", value: 75, min: 10, max: 170 }, { key: "STRAIGHT", value: 160, min: 20, max: 180 }, { key: "SHOULDER_GAP", value: 0.06, min: 0.01, max: 0.3, step: 0.01 }, { key: "FOREARM_GAP", value: 0.08, min: 0.01, max: 0.3, step: 0.01 }],
@@ -345,16 +345,16 @@ def update_good(
   {
     id: 8, mode: "squat", lesson: "第 3 堂", short: "側身深蹲教練",
     title: "側身深蹲教練（錄影及結果卡）",
-    tagline: "側身面向鏡頭，量度髖–膝–腳踝的膝角度：蹲低再站直計 1 下；最低角度 ≤ 70° 才算 Good。",
+    tagline: "側身面向鏡頭，量度髖–膝–腳踝的膝角度：蹲低再站直計 1 下；按你設定的 DEPTH 判斷 Good。",
     learn: [
       "自動選擇較清楚的一隻腳：左腳 (23, 25, 27) 或右腳 (24, 26, 28)，綠色是正在量度的腳。",
       "膝角度 <code>&lt; 100</code> 是蹲低（BENT），<code>&gt; 150</code> 是站直（STRAIGHT）。",
-      "每一下記住最低角度，最低 <code>≤ 70</code> 才算 Good。",
+      "記住每一下最低角度。目標規則是動作清晰且最低角度 <code>≤ 70</code> 才算 Good。",
       "<kbd>R</kbd> 錄影、<kbd>P</kbd> 儲存結果卡（只有數字，沒有相片）。"
     ],
     tryit: [
-      "側身站立，做 5 下深蹲，目標是出現 Done!。",
-      "淺蹲一下，看看有否 Go lower 提示，Good 有否增加。",
+      "看示範或側身站立，完成設定的次數，看看會否出現 Done!。",
+      "觀察最低角度是 75° 的一下，深度界線由 80° 改為 70° 後，Good 有甚麼變化？",
       "更改教練名稱，再按「結果卡」下載。"
     ],
     params: [{ key: "BENT", value: 100, min: 30, max: 170 }, { key: "STRAIGHT", value: 150, min: 60, max: 180 }, { key: "DEPTH", value: 70, min: 20, max: 160 }, { key: "TARGET_REPS", value: 5, min: 1, max: 99 }],
@@ -417,7 +417,7 @@ def goal_message(count):
     if count >= TARGET_REPS:
         return "Done!"
     return "Keep going"` },
-      { label: "Step 4：錄影（第 10 堂）", code: `COACH_NAME = "My Squat Coach"
+      { label: "Step 4：錄影（延伸）", code: `COACH_NAME = "My Squat Coach"
 
 def recording_path():
     folder = Path("recordings")

@@ -12,7 +12,7 @@
   --line: #E2E8F0;
   --code-bg: #0F172A;
   --code-text: #E2E8F0;
-  --font: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Heiti TC", system-ui, sans-serif;
+  --font: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK HK", "Heiti TC", system-ui, sans-serif;
   --mono: Consolas, "Cascadia Mono", "SF Mono", Menlo, monospace;
 }
 * { box-sizing: border-box; }
@@ -85,16 +85,9 @@ h1 span { color: var(--orange); }
 .chip.orange { background: var(--orange); }
 code { font-family: var(--mono); background: #F1F5F9; border-radius: 4px; padding: 0 4px; font-size: .92em; }
 
-.code-head h3 { margin-top: 0; }
-.params { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.param { display: inline-flex; align-items: center; gap: 6px; background: #FFF7ED; border: 2px solid #FED7AA; border-radius: 10px; padding: 4px 10px; font-family: var(--mono); font-weight: 700; }
-.param input { width: 72px; font: inherit; border: 1px solid #FDBA74; border-radius: 6px; padding: 2px 6px; }
-.param-note { width: 100%; font-size: 13px; color: var(--muted); margin: 0; }
 .snip { margin-top: 12px; }
 .snip-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .snip-head span { font-weight: 700; font-size: 14px; }
-.copy { font: inherit; font-size: 13px; border: none; background: var(--cyan); color: #fff; border-radius: 8px; padding: 4px 12px; cursor: pointer; font-weight: 600; }
-.copy.done { background: var(--green); }
 pre { margin: 6px 0 0; background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; tab-size: 4; }
 pre .kw { color: #F472B6; }
 pre .str { color: #A3E635; }
@@ -120,4 +113,78 @@ pre .hl { background: rgba(249,115,22,.28); border-radius: 3px; }
 pre code { background: none; padding: 0; border-radius: 0; font-size: inherit; color: inherit; }
 @media (max-width: 1000px) { .top { position: static; } }
 
-#code pre { user-select: none; -webkit-user-select: none; }
+:root { --cyan: #08748d; --green: #057857; }
+.tab[aria-selected="true"] { background: #fd963e; border-color: #fd963e; }
+.tab[aria-selected="true"] small, .tab[aria-selected="true"] b, .btn.orange { color: var(--navy); }
+.tab small { color: #cbd5e1; margin: 3px 0; }
+.stage-label, .lab-head, .code-wrap label, .actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.stage-label { margin: 0 0 10px; font-size: 15px; }
+#sourceLabel { color: var(--cyan); }
+#liveRule { color: var(--muted); font-weight: 600; }
+.lab { padding: 18px 22px; }
+.lab h2 { font-size: 25px; margin: 6px 0; }
+.lab-head { font-size: 14px; color: var(--cyan); }
+#nextBtn { border: 0; padding: 3px 0; background: none; color: var(--cyan); font: inherit; font-weight: 600; cursor: pointer; }
+#nextBtn:hover { text-decoration: underline; }
+#task { font-size: 17px; margin: 6px 0 14px; }
+#nameWrap { margin: 0 0 12px; border: none; padding: 0; }
+#nameWrap input { width: min(205px,100%); }
+.code-wrap { border-radius: 10px; overflow: hidden; background: var(--navy); }
+.code-wrap label { font-size: 14px; padding: 6px 14px; background: var(--navy-2); color: #fff; font-weight: bold; }
+.code-wrap label span { font-size: 13px; color: #bae6fd; font-weight: 500; }
+#editor { width: 100%; color: #fff0c4; caret-color: #fff; font: 600 21px/1.55 var(--mono); background: transparent; display: block; border: 0; padding: 10px 14px; resize: vertical; min-height: 62px; }
+#editor:focus { outline-offset: -3px; outline: 3px solid #66d4f5; }
+.actions { margin: 12px 0; justify-content: start; }
+.actions .btn.primary { flex-grow: 1; font-size: 17px; }
+.btn:hover { filter: brightness(.96); }
+.btn:disabled { opacity: .65; }
+.btn.on { color: white; background: var(--cyan); outline: none; border-color: var(--cyan); }
+#feedback, #notice, #resultNote { padding: 10px 12px; margin: 0 0 12px; font-size: 15px; line-height: 1.65; border-radius: 8px; background: #edf5fa; color: #194765; }
+#feedback[data-kind="error"] { background: #fef2f2; color: #991b1b; }
+#feedback[data-kind="retry"], #notice { background: #fff5e5; color: #90410d; }
+#feedback[data-kind="pass"], #resultNote { background: #e4f8ef; color: #07563f; }
+#notice, #resultNote { margin: 10px 0; }
+#repLog { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+#repLog li { flex: 1 0 auto; text-align: center; background: #ffedd5; color: #82380e; border-radius: 6px; padding: 6px; font-weight: 600; }
+#repLog li.good { color: #065940; background: #d1fae5; }
+details summary { cursor: pointer; color: var(--navy-2); font-weight: 700; }
+#why summary { color: var(--cyan); }
+details p { margin: 7px 0 0; }
+#info { padding-top: 12px; }
+#info h2 { font-size: 19px; }
+.camera-help { margin: 14px 0; font-size: 15px; }
+.camera-help summary { color: var(--muted); }
+.card + .card { padding: 13px 20px; margin-top: 12px; }
+.stat { padding: 7px 10px; }
+.stat .v { font-size: 21px; overflow-wrap: anywhere; }
+.readout { grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 7px; }
+.controls .btn { padding: 6px 10px; font-size: 15px; }
+.stage-col, .info-col { min-width: 0; }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0,1fr) minmax(0,.94fr); gap: 14px; }
+  .tabs { grid-template-columns: repeat(8,minmax(0,1fr)); }
+  .lab { padding: 14px; }
+  .tab { padding: 7px 2px; }
+  .tab small { font-size: 11px; }
+  #editor { font-size: 18px; }
+}
+@media (max-width: 780px) {
+  .layout { grid-template-columns: minmax(0,1fr); }
+  .tabs { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+  .tab .lesson, .sub, .timer { display: none; }
+  .tab b { font-size: 13px; }
+  .tab small { margin: 1px 0 0; }
+  .stage-label { font-size: 13px; }
+  .stage-col { display: contents; }
+  .layout { gap: 10px; margin-top: 12px; }
+  .stage-label, .controls, .readout { margin: 0; }
+  .camera-help, .readout, .foot { order: 3; }
+  .stat .v { font-size: 18px; }
+  .stat { padding: 4px 8px; }
+  .controls .btn { font-size: 14px; padding: 5px 7px; }
+  #task, #editor { font-size: 16px; }
+  .lab h2 { font-size: 21px; }
+  .btn kbd { display: none; }
+}
